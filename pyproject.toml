@@ -26,11 +26,14 @@ package = false
 dev = [
     "pytest>=9.1.1",
     "pytest-copie>=0.3.1",
+    "pytest-xdist>=3.8.0",
 ]
 
 [tool.pytest.ini_options]
 # --template is required by pytest-copie and names the directory holding copier.yml.
-addopts = "-q --tb=short --template=."
+# -n auto: every test waits on uv, prek and git in its own tmp dir, so workers overlap the waits.
+# Pass -n0 to run serially, which `breakpoint()` and a debugger need.
+addopts = "-q --tb=short --template=. -n auto"
 testpaths = ["tests"]
 
 [tool.ruff]
