@@ -1,7 +1,8 @@
 # TODO
 
-This repo's work is tracked in [python-template-base](../python-template-base)'s `tp` store, one
-store for the base, this repo and the canary. Tasks for this repo are tagged `cli`:
+This repo's work is tracked in
+[python-template-base](https://github.com/GrndZero101/python-template-base)'s `tp` store, one store
+for the base, this repo and the canary. Tasks for this repo are tagged `cli`:
 
 ```bash
 tp --root ../python-template-base list --tag cli
