@@ -74,7 +74,9 @@ extra-paths = ["tools"]
 
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
-addopts = "-x --tb=short"
+# importlib: a test in tests/ may share a basename with one in tools/tests/ (test_gate.py, say),
+# which the default mode forbids with no __init__.py; and sys.path is left alone. Not for speed.
+addopts = "-x --tb=short --import-mode=importlib"
 # Named one by one rather than `strict = true`, which also adopts every strictness option a later
 # pytest adds: the same reason ruff's preview rules are listed by code above.
 strict_config = true                # a typo in this section is an error, not a silent no-op
