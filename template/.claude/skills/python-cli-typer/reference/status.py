@@ -71,7 +71,7 @@ def probe_all(client: httpx.Client, urls: list[str]) -> list[Probe]:
     """Probe each URL in turn. Sequential on purpose: see the concurrency reference to fan out."""
     results: list[Probe] = []
     for url in urls:
-        results.append(probe(client, url))  # noqa: PERF401 — one breakpoint per URL
+        results.append(probe(client, url))  # one breakpoint per URL
     return results
 
 
