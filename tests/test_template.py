@@ -560,6 +560,7 @@ def _assert_pyproject_serves_the_base(pyproject: Path) -> None:
     assert replacing == [], f"{replacing} would replace the base's list; use `extend-*`"
     dev = _requirement_names(config["dependency-groups"]["dev"])
     assert {"pytest", "debugpy"} <= dev, "the hooks run pytest and .debugmcp.json launches debugpy"
+    assert "pytest-xdist" in dev, "tools/debug_pytest.py and the VS Code launches pass `-n 0`"
 
 
 @requires_uv
