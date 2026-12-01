@@ -4,13 +4,13 @@ A placeholder to replace or build beside. It is deliberately small, but it passe
 layer a real command does: a global flag from the app callback, a command flag, both overridable
 from the environment, settings validated once, logging on stderr, and table or JSON on stdout.
 
-The work and the typer wiring are separate. `collect_about` and `emit_about` are plain functions
-you can call with literal arguments from a test, from pdb or from a debugger's evaluate prompt;
-`about_command` only unpacks flags and delegates.
+The work, the rendering and the typer wiring are separate. `collect_about` and
+`build_about_table` are plain functions you can call with literal arguments from a test, from pdb
+or from a debugger's evaluate prompt; `about_command` only unpacks flags and delegates, and
+`emit` in `output.py` chooses between the table and JSON, so no command branches on the format.
 """
 
 import platform
-import sys
 from collections.abc import Callable
 from importlib import metadata
 
@@ -21,7 +21,7 @@ from rich.table import Table
 
 from .config import DIST_NAME, PROG_NAME, Settings, env_var, load_settings
 from .options import OutputOption, global_options
-from .output import OutputFormat, out
+from .output import emit
 
 
 class About(BaseModel):
@@ -66,19 +66,8 @@ def build_about_table(about: About) -> Table:
     return table
 
 
-def emit_about(about: About, fmt: OutputFormat) -> None:
-    """Write `about` to stdout in the requested format.
-
-    JSON is written directly rather than through rich, so no console setting can break it.
-    """
-    if fmt is OutputFormat.json:
-        sys.stdout.write(about.model_dump_json() + "\n")
-        return
-    out.print(build_about_table(about))
-
-
 def about_command(ctx: typer.Context, output: OutputOption = None) -> None:
     """Show this tool's version, runtime and resolved configuration."""
     settings = load_settings(global_options(ctx), output=output)
     logger.debug("resolved {!r}", settings)
-    emit_about(collect_about(settings), settings.output)
+    emit(collect_about(settings), settings.output, build_about_table)
