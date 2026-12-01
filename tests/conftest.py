@@ -45,6 +45,23 @@ def pytest_configure() -> None:
             del local.env[name]
 
 
+# The session fixture in test_template.py that the read-only tests share, and the xdist group that
+# keeps them on one worker. A session is per worker, so spread across workers they would generate
+# the project once each.
+SHARED_FIXTURE = "default_project"
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Group every test that takes the shared project, for `--dist loadgroup`.
+
+    `tryfirst`: xdist reads the groups in this same hook, and its plugin may run before a conftest.
+    """
+    for item in items:
+        if SHARED_FIXTURE in item.fixturenames:
+            item.add_marker(pytest.mark.xdist_group(SHARED_FIXTURE))
+
+
 @pytest.fixture(scope="session")
 def base_checkout(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Return a checkout of the base template, for the tests that read or snapshot its files.

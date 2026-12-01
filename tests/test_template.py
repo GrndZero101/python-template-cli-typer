@@ -140,6 +140,22 @@ def _generate(
     return result.project_dir
 
 
+@pytest.fixture(scope="session")
+def default_project(copie_session: Copie) -> Path:
+    """Return one project generated with the default answers, shared by the tests that only read it.
+
+    A generation costs about seven seconds — copier renders both layers, then `uv sync` and
+    `prek install` — and sixteen tests read the same default project, so they share this one. Each
+    xdist worker has a session of its own, so conftest puts every test that takes this fixture in
+    one xdist group, and the run generates it once.
+
+    **Read only.** A test that writes a file, switches a branch, runs the project's gate or tests,
+    or updates it calls `_generate(copie)` for a project of its own, or it changes what the others
+    see.
+    """
+    return _generate(copie_session)
+
+
 # GitHub Actions sets CI=true. There a missing tool is a broken runner, not an optional extra, so
 # the test runs and fails on it: skipping would let the suite go green having checked nothing.
 ON_CI = os.environ.get("CI") == "true"
@@ -210,78 +226,72 @@ def _commit_all(repo: Path, message: str) -> None:
 # --- structure ----------------------------------------------------------------------------
 
 
-def test_package_directory_is_named_from_the_answer(copie: Copie) -> None:
+def test_package_directory_is_named_from_the_answer(default_project: Path) -> None:
     """`src/python_template/` was the template's own name and must not survive generation."""
-    project = _generate(copie)
-    assert (project / "src" / PACKAGE_NAME / "__init__.py").is_file()
-    assert not (project / "src" / "python_template").exists()
+    assert (default_project / "src" / PACKAGE_NAME / "__init__.py").is_file()
+    assert not (default_project / "src" / "python_template").exists()
 
 
-def test_no_jinja_suffix_or_placeholder_survives(copie: Copie) -> None:
+def test_no_jinja_suffix_or_placeholder_survives(default_project: Path) -> None:
     """A leftover `.jinja` file or an unrendered `{{` means a substitution was missed."""
-    project = _generate(copie)
-    leftovers = sorted(path.name for path in project.rglob("*.jinja"))
+    leftovers = sorted(path.name for path in default_project.rglob("*.jinja"))
     assert leftovers == []
-    pyproject = (project / "pyproject.toml").read_text(encoding="utf-8")
+    pyproject = (default_project / "pyproject.toml").read_text(encoding="utf-8")
     assert "{{" not in pyproject
     assert f'name = "{DIST_NAME}"' in pyproject
 
 
-def test_every_skill_ships(copie: Copie) -> None:
-    project = _generate(copie)
-    shipped = {path.name for path in (project / ".claude" / "skills").iterdir()}
+def test_every_skill_ships(default_project: Path) -> None:
+    shipped = {path.name for path in (default_project / ".claude" / "skills").iterdir()}
     assert shipped == SKILLS
 
 
-def test_the_use_case_rules_ship_beside_the_base_claude_md(copie: Copie) -> None:
+def test_the_use_case_rules_ship_beside_the_base_claude_md(default_project: Path) -> None:
     """The base's CLAUDE.md points at `.claude/rules/`; the typer rows live there, not in the base."""
-    project = _generate(copie)
-    rules = (project / ".claude" / "rules" / "cli-typer.md").read_text(encoding="utf-8")
-    base = (project / "CLAUDE.md").read_text(encoding="utf-8")
+    rules = (default_project / ".claude" / "rules" / "cli-typer.md").read_text(encoding="utf-8")
+    base = (default_project / "CLAUDE.md").read_text(encoding="utf-8")
     for rule in ("raw-httpx-client", "patched-httpx", "typer-default", "run_screen"):
         assert rule in rules, f"{rule} should be stated in the use case's rules"
         assert rule not in base, f"{rule} names a stack the base must not know"
 
 
 @pytest.mark.parametrize("adapter", ["python", "pytest"])
-def test_debugmcp_adapter_points_at_a_shipped_program(copie: Copie, adapter: str) -> None:
+def test_debugmcp_adapter_points_at_a_shipped_program(default_project: Path, adapter: str) -> None:
     """The DebugMCP CLI resolves `program` only when a session starts, so a renamed shim fails late.
 
     `${workspaceFolder}` is the session's working directory, which the skill says is the root.
     """
-    project = _generate(copie)
-    config = json.loads((project / ".debugmcp.json").read_text(encoding="utf-8"))
+    config = json.loads((default_project / ".debugmcp.json").read_text(encoding="utf-8"))
     program = config["adapters"][adapter]["launch"]["program"]
     relative = program.removeprefix("${workspaceFolder}/")
-    assert (project / relative).is_file(), f"{program} does not exist in the generated project"
+    assert (default_project / relative).is_file(), (
+        f"{program} does not exist in the generated project"
+    )
 
 
-def test_package_and_tests_hold_exactly_the_scaffold(copie: Copie) -> None:
+def test_package_and_tests_hold_exactly_the_scaffold(default_project: Path) -> None:
     """Compared as whole sets, so a module added to the template but not here fails loudly."""
-    project = _generate(copie)
-    modules = {path.name for path in (project / "src" / PACKAGE_NAME).glob("*.py")}
+    modules = {path.name for path in (default_project / "src" / PACKAGE_NAME).glob("*.py")}
     assert modules == MODULES
-    tests = {path.name for path in (project / "tests").glob("*.py")}
+    tests = {path.name for path in (default_project / "tests").glob("*.py")}
     assert tests == TESTS
-    tools_tests = {path.name for path in (project / "tools" / "tests").glob("*.py")}
+    tools_tests = {path.name for path in (default_project / "tools" / "tests").glob("*.py")}
     assert tools_tests == TOOLS_TESTS
 
 
-def test_environment_prefix_follows_the_script_name(copie: Copie) -> None:
+def test_environment_prefix_follows_the_script_name(default_project: Path) -> None:
     """`weather-tools` must read `WEATHER_TOOLS_*`, not a prefix every generated project shares."""
-    project = _generate(copie)
-    config = (project / "src" / PACKAGE_NAME / "config.py").read_text(encoding="utf-8")
+    config = (default_project / "src" / PACKAGE_NAME / "config.py").read_text(encoding="utf-8")
     assert 'ENV_PREFIX = "WEATHER_TOOLS_"' in config
 
 
-def test_console_script_is_never_named_cli(copie: Copie) -> None:
+def test_console_script_is_never_named_cli(default_project: Path) -> None:
     """`cli` is a read-only PowerShell alias for `Clear-Item`, and an alias beats PATH.
 
     A script installed under that name is unreachable from the shell most Windows users are in,
     and every generated project would claim the same name in a shared environment.
     """
-    project = _generate(copie)
-    pyproject = (project / "pyproject.toml").read_text(encoding="utf-8")
+    pyproject = (default_project / "pyproject.toml").read_text(encoding="utf-8")
     assert "\ncli = " not in pyproject
     assert f'{SCRIPT_NAME} = "{PACKAGE_NAME}.cli:main"' in pyproject
 
@@ -290,37 +300,34 @@ def test_console_script_is_never_named_cli(copie: Copie) -> None:
 
 
 @requires_uv
-def test_generation_leaves_a_committed_repo_on_main(copie: Copie) -> None:
+def test_generation_leaves_a_committed_repo_on_main(default_project: Path) -> None:
     """The tasks must commit before installing the shims, or the first commit is impossible."""
-    project = _generate(copie)
-    assert (project / ".git").is_dir()
-    branch = _run(["git", "branch", "--show-current"], project)
+    assert (default_project / ".git").is_dir()
+    branch = _run(["git", "branch", "--show-current"], default_project)
     assert branch.stdout.strip() == "main"
-    status = _run(["git", "status", "--porcelain"], project)
+    status = _run(["git", "status", "--porcelain"], default_project)
     assert status.stdout.strip() == "", "copier update needs a clean tree"
-    log = _run(["git", "log", "--oneline"], project)
+    log = _run(["git", "log", "--oneline"], default_project)
     assert "generate project from python-template-base" in log.stdout
 
 
 @requires_uv
-def test_each_layer_writes_its_own_answers_file(copie: Copie) -> None:
+def test_each_layer_writes_its_own_answers_file(default_project: Path) -> None:
     """Two templates on one project need two answers files, or each overwrites the other's."""
-    project = _generate(copie)
-    use_case = (project / ".copier-answers.yml").read_text(encoding="utf-8")
+    use_case = (default_project / ".copier-answers.yml").read_text(encoding="utf-8")
     assert f"package_name: {PACKAGE_NAME}" in use_case
-    base = (project / ".copier-answers.base.yml").read_text(encoding="utf-8")
+    base = (default_project / ".copier-answers.base.yml").read_text(encoding="utf-8")
     assert "package_name" not in base, "the base recorded a question it does not ask"
     assert "author_name: A Dev" in base, "the base should have read the use case's answers"
 
 
 @requires_uv
-def test_the_use_case_keeps_the_pyproject_it_wrote(copie: Copie) -> None:
+def test_the_use_case_keeps_the_pyproject_it_wrote(default_project: Path) -> None:
     """The base's fallback pyproject.toml is `_skip_if_exists`; if it won, the CLI would be gone."""
-    project = _generate(copie)
-    pyproject = (project / "pyproject.toml").read_text(encoding="utf-8")
+    pyproject = (default_project / "pyproject.toml").read_text(encoding="utf-8")
     assert f'{SCRIPT_NAME} = "{PACKAGE_NAME}.cli:main"' in pyproject
     assert 'extend = "ruff-base.toml"' in pyproject
-    assert (project / "ruff-base.toml").is_file()
+    assert (default_project / "ruff-base.toml").is_file()
 
 
 @requires_uv
@@ -368,11 +375,10 @@ def test_the_licence_follows_the_answers(copie: Copie, licence: str) -> None:
 
 
 @requires_uv
-def test_the_holder_defaults_to_the_author_and_the_licence_to_mit(copie: Copie) -> None:
-    project = _generate(copie)
-    text = (project / "LICENSE").read_text(encoding="utf-8")
+def test_the_holder_defaults_to_the_author_and_the_licence_to_mit(default_project: Path) -> None:
+    text = (default_project / "LICENSE").read_text(encoding="utf-8")
     assert text.startswith("MIT License\n\nCopyright (c) ")
-    assert f"{_recorded_year(project)} {BASE_ANSWERS['author_name']}" in text
+    assert f"{_recorded_year(default_project)} {BASE_ANSWERS['author_name']}" in text
 
 
 @requires_uv
@@ -424,9 +430,8 @@ def test_the_ci_answer_reaches_the_base(copie: Copie) -> None:
 
 
 @requires_uv
-def test_ci_defaults_to_none_and_ships_no_workflow(copie: Copie) -> None:
-    project = _generate(copie)
-    assert not (project / ".github").exists()
+def test_ci_defaults_to_none_and_ships_no_workflow(default_project: Path) -> None:
+    assert not (default_project / ".github").exists()
 
 
 # --- the contract between the layers ------------------------------------------------------
@@ -564,9 +569,8 @@ def _assert_pyproject_serves_the_base(pyproject: Path) -> None:
 
 
 @requires_uv
-def test_the_use_case_pyproject_holds_what_the_base_relies_on(copie: Copie) -> None:
-    project = _generate(copie)
-    _assert_pyproject_serves_the_base(project / "pyproject.toml")
+def test_the_use_case_pyproject_holds_what_the_base_relies_on(default_project: Path) -> None:
+    _assert_pyproject_serves_the_base(default_project / "pyproject.toml")
 
 
 def _version(text: str) -> tuple[int, ...]:
@@ -982,10 +986,9 @@ def _hook_argv(project: Path, script: str) -> list[str]:
     pytest.fail(f"no hook runs {script}")
 
 
-def test_every_hook_is_exec_form(copie: Copie) -> None:
+def test_every_hook_is_exec_form(default_project: Path) -> None:
     """Exec form spawns the executable directly, so no hook can depend on a shell existing."""
-    project = _generate(copie)
-    for hook in _hooks(project):
+    for hook in _hooks(default_project):
         assert isinstance(hook.get("args"), list), f"shell-form hook: {hook['command']}"
         assert " " not in str(hook["command"]), f"command is more than one word: {hook['command']}"
 
