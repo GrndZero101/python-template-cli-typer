@@ -1,14 +1,20 @@
 """Shared output plumbing for every subcommand: the output formats and the two consoles.
 
 Data goes to `out` (stdout); anything decorative or human-facing goes to `err` (stderr). The
-format changes only when the caller asks, never because stdout is a pipe.
+format changes only when the caller asks, never because stdout is a pipe. `emit` is the one place
+that chooses between the formats: a command passes its result and a function that builds its
+table, and never branches on the format itself.
 
 Why two consoles, and why the format never changes on its own: .claude/skills/python-cli-typer/reference/output.md.
 """
 
+import json
+import sys
+from collections.abc import Callable
 from enum import StrEnum
 
-from rich.console import Console
+from pydantic_core import to_jsonable_python
+from rich.console import Console, RenderableType
 from rich.panel import Panel
 from rich.text import Text
 
@@ -21,6 +27,32 @@ class OutputFormat(StrEnum):
 
     table = "table"
     json = "json"
+
+
+def emit[T](
+    result: T,
+    fmt: OutputFormat,
+    build_table: Callable[[T], RenderableType],
+    *,
+    as_data: Callable[[T], object] = to_jsonable_python,
+    console: Console = out,
+) -> None:
+    """Write a command's result to stdout: what `build_table` returns, or one JSON document.
+
+    `build_table` is the command's own `build_<name>_table`, passed by name. `as_data` turns the
+    result into JSON-compatible data; the default takes a pydantic model, a list of them, a
+    dataclass or plain values, so only another type passes its own, as `summary.py` passes
+    `pl.DataFrame.to_dicts`.
+
+    Every format but `table` is for a machine, and is written with `sys.stdout.write` rather than
+    through rich, so no console setting can break it. A new machine format, `yaml` say, is a
+    member of `OutputFormat` and one branch here, over the same `data`.
+    """
+    if fmt is OutputFormat.table:
+        console.print(build_table(result))
+        return
+    data = as_data(result)
+    sys.stdout.write(f"{json.dumps(data)}\n")
 
 
 def error_panel(message: str, hint: str | None = None) -> Panel:

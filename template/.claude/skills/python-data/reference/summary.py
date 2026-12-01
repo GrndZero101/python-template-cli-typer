@@ -13,11 +13,11 @@ the shape every command here has:
 - `scan_records` reads lazily with the schema fixed, never inferred. `summarize` is the pipeline:
   each stage a name, collected once. Both are plain functions over polars frames, so a test passes
   a five-row frame and a debugger can call them with literal arguments.
-- `build_summary_table` and `emit_summary` render; JSON is written straight to stdout.
+- `build_summary_table` renders the table; `emit` in `output.py` writes it, or the JSON,
+  which a frame gives as `pl.DataFrame.to_dicts`.
 - `summary_command` only resolves settings, delegates and raises `CliError` for a bad file, exit 1.
 """
 
-import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -28,7 +28,7 @@ from rich.table import Table
 from .config import load_settings
 from .errors import CliError
 from .options import OutputOption, global_options
-from .output import OutputFormat, out
+from .output import emit
 
 FIRST_SERVER_ERROR = 500
 SUFFIXES = (".csv", ".parquet")
@@ -96,14 +96,6 @@ def build_summary_table(summary: pl.DataFrame) -> Table:
     return table
 
 
-def emit_summary(summary: pl.DataFrame, fmt: OutputFormat) -> None:
-    """Write the summary to stdout: one JSON array of objects, or a table."""
-    if fmt is OutputFormat.json:
-        sys.stdout.write(f"{summary.write_json()}\n")
-        return
-    out.print(build_summary_table(summary))
-
-
 def summary_command(
     ctx: typer.Context,
     records: Annotated[
@@ -123,4 +115,4 @@ def summary_command(
     except pl.exceptions.PolarsError as exc:
         msg = f"could not summarize {records}: {exc}"
         raise CliError(msg, hint="the file needs service, status and duration_ms columns") from exc
-    emit_summary(summary, settings.output)
+    emit(summary, settings.output, build_summary_table, as_data=pl.DataFrame.to_dicts)
