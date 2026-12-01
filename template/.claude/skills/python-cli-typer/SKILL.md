@@ -25,8 +25,8 @@ a command that calls an API, start from `reference/status.py` instead — the ne
      parameter, so a test or a debugger can call them with literal arguments;
    - a renderer: a rich table for `table`, `sys.stdout.write` of JSON for `json`;
    - `<name>_command(ctx: typer.Context, ..., output: OutputOption = None) -> None`, which calls
-     `load_settings(global_options(ctx), output=output)`, delegates, and raises
-     `typer.Exit(1)` on a runtime failure. Nothing else. A positional argument is
+     `load_settings(global_options(ctx), output=output)`, delegates, and raises `CliError` on a
+     runtime failure. Nothing else. A positional argument is
      `names: Annotated[list[str], typer.Argument(help="...")]`, with no default; one that must be
      validated or is not a string: "Recipe: a validated argument".
 
@@ -197,7 +197,7 @@ cp .claude/skills/python-cli-typer/reference/editor.py src/<package>/
 cp .claude/skills/python-cli-typer/reference/test_editor.py tests/
 ```
 
-The command calls `edit_file(path, editor_command())`, catches `EditorError` as a runtime failure
+The command calls `edit_file(path, editor_command())`, raises `CliError` from an `EditorError`
 (exit 1, the message names the variable to set), and validates the file after the editor closes.
 A command whose job is to create or repair the config file must run while that file is broken, so
 the app callback must not load settings before it: "A command that repairs the config file" in
@@ -221,12 +221,13 @@ the app callback must not load settings before it: "A command that repairs the c
   captured stderr; `caplog` sees nothing. `reference/logging.md`.
 - **`main` returns an exit code** through `run_app`; never `sys.exit` below the `__main__` block,
   and never `import click` — typer 0.27 vendors it. `reference/typer.md`.
-- **A runtime failure names its cause and what to try.** In the `except` that exits, log it, print
-  it with `print_error(message, hint=...)` from `output.py` and raise, as python-data's
-  `summary.py` does: `logger.opt(exception=exc).debug(...)`, `print_error(f"could not ...: {exc}",
-  hint="the file needs ...")`, then `raise typer.Exit(1) from exc`. typer never prints an exit's
-  cause, so `from exc` alone hides it. `print_error` is typer's red panel at a terminal and whole
-  `Error:`/`Hint:` lines in a pipe; never `sys.stderr.write` an error. `reference/output.md`.
+- **A runtime failure raises `CliError`, naming its cause and what to try**:
+  `raise CliError(f"could not read {path}: {exc}", hint="it needs a header row") from exc`, as
+  python-data's `summary.py` does. `main` is the one place that reports it: the cause at debug,
+  the message and hint through `print_error`, and the exit code returned. A command never picks
+  an exit code itself, never raises `typer.Exit` for a failure and never calls `print_error`. The
+  codes are in `errors.py`: `exit_code=PARTIAL` (3) when some of the work succeeded and stdout
+  holds that part; the default, `FAILURE` (1), leaves stdout empty. `reference/output.md`.
 - **pydantic `BaseModel` at the edges** (API responses, output shapes), dataclasses inside.
   `reference/models.md`.
 
