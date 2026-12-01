@@ -80,7 +80,8 @@ it silently runs with all defaults, which for a deploy tool is a live incident.
 
 `no_args_is_help` exits **2**. A bare invocation is a request for help, not a usage error, so
 translate it to **0** in `main`; keep 2 for an unknown flag or subcommand. Also set
-`no_args_is_help=True` on every sub-group.
+`no_args_is_help=True` on every group added with `app.add_typer` (SKILL.md, "Recipe: a command
+group"); `run_app` translates a bare group's exit the same way.
 
 A command missing a required argument is different: that **is** a usage error. `run_app` prints the
 command's full help rather than click's terse one-liner, but to **stderr** and with exit **2**, so

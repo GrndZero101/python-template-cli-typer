@@ -779,6 +779,109 @@ def test_tui_reference_code_passes_the_gate_where_the_recipe_puts_it(copie: Copi
     _gate_and_test(project)
 
 
+# The "command group" recipe's module and test, as small as its rules allow.
+GROUP_MODULE = '''"""The `remote` group: the remotes this tool syncs with."""
+
+import json
+import sys
+from typing import Annotated
+
+import typer
+
+from .config import load_settings
+from .errors import CliError
+from .options import OutputOption, global_options
+from .output import OutputFormat, out
+
+REMOTES = ("origin", "upstream")
+
+remote_app = typer.Typer(no_args_is_help=True, help="The remotes this tool syncs with.")
+
+
+def remote_list_command(ctx: typer.Context, output: OutputOption = None) -> None:
+    """List the remotes."""
+    settings = load_settings(global_options(ctx), output=output)
+    if settings.output is OutputFormat.json:
+        sys.stdout.write(json.dumps(list(REMOTES)) + "\\n")
+        return
+    out.print("\\n".join(REMOTES))
+
+
+def remote_show_command(
+    ctx: typer.Context, name: Annotated[str, typer.Argument(help="A remote's name.")]
+) -> None:
+    """Show one remote."""
+    load_settings(global_options(ctx))
+    if name not in REMOTES:
+        msg = f"no remote {name!r}"
+        raise CliError(msg, hint="`remote list` names them")
+    sys.stdout.write(f"{name}\\n")
+'''
+GROUP_TEST = f'''"""The `remote` group, end to end through `main`."""
+
+import json
+
+import pytest
+
+from {PACKAGE_NAME}.cli import main
+
+
+def test_a_bare_group_is_a_request_for_help() -> None:
+    """`tool remote` alone shows the group's help and succeeds."""
+    assert main(["remote"]) == 0
+
+
+def test_a_group_command_reaches_the_global_options(capsys: pytest.CaptureFixture[str]) -> None:
+    """A command in a group loads settings from the app callback's context, as `about` does."""
+    assert main(["-v", "remote", "list", "-o", "json"]) == 0
+    assert json.loads(capsys.readouterr().out) == ["origin", "upstream"]
+
+
+def test_an_unknown_remote_fails_with_empty_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    """A `CliError` from a group command is reported by `main` like any other."""
+    assert main(["remote", "show", "nowhere"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "nowhere" in captured.err
+'''
+
+
+def _register_group(cli: Path) -> None:
+    """Make the group recipe's edit to cli.py: the import, `add_typer`, then each command."""
+    lines = cli.read_text(encoding="utf-8").splitlines(keepends=True)
+    assert COMMAND_ANCHOR in lines, f"cli.py no longer has {COMMAND_ANCHOR!r}; update the recipes"
+    registration = [
+        'app.add_typer(remote_app, name="remote")\n',
+        'remote_app.command("list")(remote_list_command)\n',
+        'remote_app.command("show", no_args_is_help=True)(remote_show_command)\n',
+    ]
+    at = lines.index(COMMAND_ANCHOR) + 1
+    lines[at:at] = registration
+    new_import = "from .remote import remote_app, remote_list_command, remote_show_command\n"
+    relative = [index for index, line in enumerate(lines) if line.startswith("from .")]
+    later = [index for index in relative if lines[index] > new_import]
+    lines.insert(later[0] if later else relative[-1] + 1, new_import)
+    cli.write_text("".join(lines), encoding="utf-8")
+
+
+@requires_uv
+@requires_prek
+def test_a_command_group_passes_the_gate_where_the_recipe_puts_it(copie: Copie) -> None:
+    """The "command group" recipe, followed literally: one module, `add_typer` in cli.py."""
+    project = _generate(copie)
+    _run(["git", "switch", "--quiet", "-c", "feat/remote"], project)
+    package = project / "src" / PACKAGE_NAME
+    (package / "remote.py").write_text(GROUP_MODULE, encoding="utf-8")
+    (project / "tests" / "test_remote.py").write_text(GROUP_TEST, encoding="utf-8")
+    _register_group(package / "cli.py")
+    _gate_and_test(project)
+    group_help = _run(["uv", "run", SCRIPT_NAME, "remote", "--help"], project)
+    assert group_help.returncode == 0, group_help.stderr
+    assert "list" in group_help.stdout
+    app_help = _run(["uv", "run", SCRIPT_NAME, "--help"], project)
+    assert "The remotes this tool syncs with." in app_help.stdout
+
+
 @requires_uv
 def test_debug_launcher_runs_a_source_module_with_relative_imports(copie: Copie) -> None:
     """The `python` adapter's `program`, run exactly as the DebugMCP CLI would launch it.
