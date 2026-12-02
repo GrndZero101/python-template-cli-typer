@@ -30,6 +30,10 @@ a command that calls an API, start from `reference/status.py` instead — the ne
      failure. Nothing else. A positional argument is
      `names: Annotated[list[str], typer.Argument(help="...")]`, with no default; one that must be
      validated or is not a string: "Recipe: a validated argument".
+   - docstrings: the plain functions and the table builder carry `Args:`, `Returns:` and
+     `Raises:` sections; the command's docstring is its `--help` and carries none, and when the
+     command raises itself, `# noqa: DOC501` follows its closing quotes. `reference/status.py`
+     shows both.
 
 2. **Register it in `src/<package>/cli.py`**, beside `about`:
 

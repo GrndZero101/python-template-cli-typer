@@ -41,7 +41,17 @@ def collect_about(
     python_version: Callable[[], str] = platform.python_version,
     platform_name: Callable[[], str] = platform.platform,
 ) -> About:
-    """Gather the facts `about` reports. Pass the callables to pin them in a test."""
+    """Gather the facts `about` reports. Pass the callables to pin them in a test.
+
+    Args:
+        settings: The resolved settings, reported as they are.
+        version_of: Looks up an installed distribution's version by name.
+        python_version: Returns the running Python's version string.
+        platform_name: Returns a description of the operating system.
+
+    Returns:
+        The tool's name, version, Python, platform and settings.
+    """
     return About(
         name=PROG_NAME,
         version=version_of(DIST_NAME),
@@ -52,7 +62,14 @@ def collect_about(
 
 
 def build_about_table(about: About) -> Table:
-    """Return a two-column table, one row per fact and one per setting."""
+    """Return a two-column table, one row per fact and one per setting.
+
+    Args:
+        about: The facts and settings to show.
+
+    Returns:
+        A headerless rich table of keys and values.
+    """
     table = Table(show_header=False)
     # Fold rather than truncate: a variable name or a config path cut to "…" cannot be copied.
     table.add_column("Key", style="bold", overflow="fold")

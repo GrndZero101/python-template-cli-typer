@@ -810,7 +810,7 @@ def remote_list_command(ctx: typer.Context, output: OutputOption = None) -> None
 def remote_show_command(
     ctx: typer.Context, name: Annotated[str, typer.Argument(help="A remote's name.")]
 ) -> None:
-    """Show one remote."""
+    """Show one remote."""  # noqa: DOC501 - a command's docstring is its --help
     load_settings(global_options(ctx))
     if name not in REMOTES:
         msg = f"no remote {name!r}"
