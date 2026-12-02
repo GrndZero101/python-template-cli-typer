@@ -47,6 +47,13 @@ def emit[T](
     Every format but `table` is for a machine, and is written with `sys.stdout.write` rather than
     through rich, so no console setting can break it. A new machine format, `yaml` say, is a
     member of `OutputFormat` and one branch here, over the same `data`.
+
+    Args:
+        result: What the command produced.
+        fmt: The format to write it in.
+        build_table: Turns `result` into a rich renderable for the table format.
+        as_data: Turns `result` into JSON-compatible data for the other formats.
+        console: The console the table is printed to.
     """
     if fmt is OutputFormat.table:
         console.print(build_table(result))
@@ -56,7 +63,15 @@ def emit[T](
 
 
 def error_panel(message: str, hint: str | None = None) -> Panel:
-    """Return an error as typer draws its own: a red panel titled Error, the hint below."""
+    """Return an error as typer draws its own: a red panel titled Error, the hint below.
+
+    Args:
+        message: What failed.
+        hint: What to try, shown below the message when given.
+
+    Returns:
+        A rich panel holding the message and hint.
+    """
     text = Text(message)
     if hint:
         text.append("\n")
@@ -71,6 +86,11 @@ def print_error(message: str, hint: str | None = None, console: Console = err) -
     A log or a pipe gets `Error: ...` on one line, never wrapped, so a path in it can be
     copied and a test can match it. The hint says what to try, so give one whenever the fix is
     knowable: the path to check, the flag to pass, the variable to set.
+
+    Args:
+        message: What failed.
+        hint: What to try, shown after the message when given.
+        console: The console to print to, stderr by default.
     """
     if console.is_terminal:
         console.print(error_panel(message, hint))

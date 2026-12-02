@@ -51,6 +51,15 @@ def http_url(raw: str) -> str:
 
     `typer.BadParameter` is a usage error: typer prints "Invalid value for 'URL': ..." after the
     usage line and exits 2. Any other exception here would be a crash, not a usage error.
+
+    Args:
+        raw: The argument as typed.
+
+    Returns:
+        `raw`, unchanged.
+
+    Raises:
+        typer.BadParameter: If `raw` does not start with `http://` or `https://`.
     """
     if not raw.startswith(URL_SCHEMES):
         msg = f"expected an http:// or https:// URL, got {raw!r}"
@@ -59,7 +68,15 @@ def http_url(raw: str) -> str:
 
 
 def probe(client: httpx.Client, url: str) -> Probe:
-    """Request `url` once and report what came back, including a failure to connect."""
+    """Request `url` once and report what came back, including a failure to connect.
+
+    Args:
+        client: The client to send the request with.
+        url: The URL to request.
+
+    Returns:
+        A `Probe` holding the status code, or the error when nothing answered.
+    """
     try:
         response = client.get(url)
     except httpx.TransportError as exc:
@@ -69,7 +86,15 @@ def probe(client: httpx.Client, url: str) -> Probe:
 
 
 def probe_all(client: httpx.Client, urls: list[str]) -> list[Probe]:
-    """Probe each URL in turn. Sequential on purpose: see the concurrency reference to fan out."""
+    """Probe each URL in turn. Sequential on purpose: see the concurrency reference to fan out.
+
+    Args:
+        client: The client to send the requests with.
+        urls: The URLs to request.
+
+    Returns:
+        One `Probe` per URL, in the order given.
+    """
     results: list[Probe] = []
     for url in urls:
         results.append(probe(client, url))  # one breakpoint per URL
@@ -77,7 +102,14 @@ def probe_all(client: httpx.Client, urls: list[str]) -> list[Probe]:
 
 
 def build_status_table(probes: list[Probe]) -> Table:
-    """Return one row per URL."""
+    """Return one row per URL.
+
+    Args:
+        probes: The results to show.
+
+    Returns:
+        A table of URL, status and verdict.
+    """
     table = Table()
     table.add_column("URL")
     table.add_column("Status", justify="right")
@@ -90,7 +122,14 @@ def build_status_table(probes: list[Probe]) -> Table:
 
 
 def describe_failures(probes: list[Probe]) -> str:
-    """Return each failed URL with what went wrong, e.g. `https://x/ (404)`, joined by `; `."""
+    """Return each failed URL with what went wrong, e.g. `https://x/ (404)`, joined by `; `.
+
+    Args:
+        probes: The results to read; those that are ok are skipped.
+
+    Returns:
+        The failures as one line, empty when none failed.
+    """
     parts: list[str] = []
     for result in probes:
         if not result.ok:
@@ -106,7 +145,7 @@ def status_command(
     ],
     output: OutputOption = None,
 ) -> None:
-    """Check that each URL answers without an error status."""
+    """Check that each URL answers without an error status."""  # noqa: DOC501 - a command's docstring is its --help
     settings = load_settings(global_options(ctx), output=output)
     with build_client() as client:
         probes = probe_all(client, urls)

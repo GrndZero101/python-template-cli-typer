@@ -105,7 +105,15 @@ TOTALS_BY_REGION = (
 
 
 def totals_by_region(frame: pl.DataFrame, con: duckdb.DuckDBPyConnection) -> pl.DataFrame:
-    """Return one row per region."""
+    """Return one row per region.
+
+    Args:
+        frame: The sales, with `region` and `amount` columns.
+        con: The DuckDB connection to query through.
+
+    Returns:
+        `region` and its `total`, sorted by region.
+    """
     con.register("sales", frame)
     return con.sql(TOTALS_BY_REGION).pl()
 ```
