@@ -293,7 +293,7 @@ the app callback must not load settings before it: "A command that repairs the c
 - **A command with more flags than the argument limit** (5) keeps one parameter per flag, as typer
   requires; never bundle them into a dict or a dataclass to dodge the count. Make every option
   keyword-only after `*`, which also clears the positional-argument rule, and put
-  `# ruff: ignore[too-many-arguments]` on the `def` line. A long list of flags on one command is a
+  `# ruff: ignore[too-many-parameters]` on the `def` line. A long list of flags on one command is a
   hint to split it in two, so look at that first.
 - **Every command that emits data takes `--output`/`-o`**, declared per command with
   `OutputOption`, not on the callback. The format never changes because stdout is a pipe.
