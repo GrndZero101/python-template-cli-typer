@@ -1206,15 +1206,21 @@ def _doctor_status(stdout: str) -> str:
 
 
 @requires_uv
+@requires_prek
 def test_session_doctor_reports_a_missing_shim_in_a_generated_project(copie: Copie) -> None:
-    """Every guard fails open; this hook is the only place a switched-off one becomes visible."""
+    """Every guard fails open; this hook is the only place a switched-off one becomes visible.
+
+    prek 0.6 on git 2.54 and later registers a hook in git config rather than writing a file, so
+    the hook is removed with prek, which undoes either kind.
+    """
     project = _generate(copie)
     argv = _hook_argv(project, "tools/session_doctor.py")
     healthy = _run(argv, project)
     assert healthy.returncode == 0, healthy.stderr
     assert _doctor_status(healthy.stdout).startswith("## main"), healthy.stdout
     assert "switched off" not in healthy.stdout
-    (project / ".git" / "hooks" / "commit-msg").unlink()
+    uninstall = _run(["prek", "uninstall", "-t", "commit-msg"], project)
+    assert uninstall.returncode == 0, uninstall.stderr
     broken = _run(argv, project)
     assert broken.returncode == 0, broken.stderr
     assert "commit-msg" in json.loads(broken.stdout)["systemMessage"]
