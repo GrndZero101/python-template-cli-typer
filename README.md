@@ -42,6 +42,9 @@ copier copy --trust gh:GrndZero101/python-template-cli-typer my-project     # an
 cd my-project
 ```
 
+While it generates, copier prints `conflict pyproject.toml` and then `skip pyproject.toml`. That is
+expected: the base's fallback `pyproject.toml` gives way to this template's, which is already there.
+
 ### Then, on either
 
 Check the project and start work:
