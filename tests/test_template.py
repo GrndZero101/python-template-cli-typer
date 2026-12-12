@@ -106,7 +106,7 @@ BASE_ANSWERS = {
     "project_description": "Look things up",
     "author_name": "A Dev",
     "author_email": "dev@example.com",
-    "python_version": "3.14",
+    "python_version": "3.15",
 }
 
 

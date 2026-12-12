@@ -15,7 +15,7 @@
 [project]
 name = "python-template-cli-typer-dev"
 version = "0"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 
 [tool.uv]
 package = false
@@ -39,7 +39,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py315"
 preview = true  # required to name rules rather than codes in `ignore` below
 
 [tool.ruff.lint]
