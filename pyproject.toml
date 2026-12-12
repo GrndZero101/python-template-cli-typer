@@ -24,9 +24,9 @@ package = false
 # `copier` commands run that copy, so CI syncs with `--upgrade` to run its latest release.
 [dependency-groups]
 dev = [
-    "pytest>=9.1.1",
+    "pytest>=9.2.0",
     "pytest-copie>=0.3.1",
-    "pytest-xdist>=3.8.0",
+    "pytest-xdist>=3.9.0",
 ]
 
 [tool.pytest.ini_options]
