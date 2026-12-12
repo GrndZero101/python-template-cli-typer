@@ -90,6 +90,9 @@ TESTS = {
 PACKAGE_NAME = "a_deliberately_long_package_name"
 DIST_NAME = PACKAGE_NAME.replace("_", "-")
 SCRIPT_NAME = "weather-tools"
+# copier draws a question's help on one line after a two-column glyph and a space, and cuts it at
+# the terminal's edge: 77 characters fit in 80 columns.
+HELP_WIDTH = 77
 
 # The lowest and highest `python_version` copier.yml offers. Every other test generates at the
 # default; these two prove each end of the range runs, not just declares itself.
@@ -473,6 +476,13 @@ def _questions(copier_yml: Path) -> dict[str, dict[str, Any]]:
     """Return a template's questions: every top-level key not starting with an underscore."""
     config = _load_yaml(copier_yml)
     return {key: value for key, value in config.items() if not key.startswith("_")}
+
+
+def test_every_help_fits_on_one_terminal_line() -> None:
+    """A help longer than the line is cut mid-word at the prompt, losing its end."""
+    for name, question in _questions(REPO_ROOT / "copier.yml").items():
+        width = len(question.get("help", ""))
+        assert width <= HELP_WIDTH, f"{name}: help is {width} characters; keep it to {HELP_WIDTH}"
 
 
 def test_the_layers_define_the_shared_questions_alike(base_checkout: Path) -> None:
