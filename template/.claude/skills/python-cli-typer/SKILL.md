@@ -240,7 +240,8 @@ job is to output the secret, whose JSON then carries it raw:
 
 ```python
 if settings.api_token is None:
-    raise SettingsError(f"no API token: set {env_var('api_token')} or the config file")
+    msg = f"no API token: set {env_var('api_token')} or the config file"
+    raise SettingsError(msg)
 with build_client() as client:
     client.headers["Authorization"] = f"Bearer {settings.api_token.get_secret_value()}"
 ```
@@ -310,10 +311,12 @@ the app callback must not load settings before it: "A command that repairs the c
 - **`main` returns an exit code** through `run_app`; never `sys.exit` below the `__main__` block,
   and never `import click` — typer 0.27 vendors it. `reference/typer.md`.
 - **A runtime failure raises `CliError`, naming its cause and what to try**:
-  `raise CliError(f"could not read {path}: {exc}", hint="it needs a header row") from exc`, as
-  python-data's `summary.py` does. `main` is the one place that reports it: the cause at debug,
-  the message and hint through `print_error`, and the exit code returned. A command never picks
-  an exit code itself, never raises `typer.Exit` for a failure and never calls `print_error`. The
+  `msg = f"could not read {path}: {exc}"`, then
+  `raise CliError(msg, hint="it needs a header row") from exc`, as python-data's `summary.py` does
+  (`EM` rejects an f-string straight in the raise). `main` is the one place that reports it: the
+  cause at debug, the message and hint through `print_error`, and the exit code returned. A
+  command never picks an exit code itself, never raises `typer.Exit` for a failure and never calls
+  `print_error`. The
   codes are in `errors.py`: `exit_code=PARTIAL` (3) when some of the work succeeded and stdout
   holds that part; the default, `FAILURE` (1), leaves stdout empty. `reference/output.md`.
 - **pydantic `BaseModel` at the edges** (API responses, output shapes), dataclasses inside.
